@@ -25,7 +25,10 @@ public class TrafficThreadPath {
     return competingPaths;
   }
 
-  public TrafficThreadPath(PathType pathType, SVGPath fxmlArrow, TrafficThreadPath[] competingPaths) {
+  public String name;
+
+  public TrafficThreadPath(String name, PathType pathType, SVGPath fxmlArrow, TrafficThreadPath[] competingPaths) {
+    this.name = name;
     this.pathType = pathType;
     this.fxmlArrow = fxmlArrow;
     this.competingPaths = competingPaths;

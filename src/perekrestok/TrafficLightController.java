@@ -12,13 +12,14 @@ public class TrafficLightController {
   private boolean running = false;
 
   private static final TrafficLightController INSTANCE = new TrafficLightController();
+
   public static TrafficLightController getInstance() {
     return INSTANCE;
   }
 
   private TrafficLightController() {
     // значения по умолчанию (миллисекунды)
-    durations.put(TrafficLight.Color.GREEN, 5000L);
+    durations.put(TrafficLight.Color.GREEN, 8000L);
     durations.put(TrafficLight.Color.YELLOW_TO_RED, 2000L);
     durations.put(TrafficLight.Color.RED, 5000L);
     durations.put(TrafficLight.Color.YELLOW_TO_GREEN, 2000L);

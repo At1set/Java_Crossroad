@@ -47,7 +47,10 @@ public class TrafficThread implements Runnable {
 
         // Если достигли лимита времени движения — остановить
         if (driveTime >= maxDriveTime) {
+          System.out.println("Время траектории " + (currentTrajectory != null ? currentTrajectory.name : "null")
+              + " Подошло к концу!");
           stopMovement();
+          System.out.println();
 
           // вызов callback при завершении
           if (onMovementEnd != null) {
@@ -60,23 +63,29 @@ public class TrafficThread implements Runnable {
 
   /** Активация движения на заданное время */
   public void startMovement(int seconds, Consumer<TrafficThread> onMovementEnd) {
+    if (isActive)
+      return;
     this.driveTime = 0;
     this.maxDriveTime = seconds;
     this.isActive = true;
     this.onMovementEnd = onMovementEnd;
     if (this.currentTrajectory != null)
       this.currentTrajectory.showFXML();
-    System.out.println("Started trajectory: " + currentTrajectory + " for " + seconds + "s");
+    String trajectoryName = "null";
+    if (currentTrajectory != null)
+      trajectoryName = currentTrajectory.name;
+    System.out.println("Started trajectory: " + trajectoryName + " for " + seconds + "s");
   }
 
   /** Остановка движения извне */
   public void stopMovement() {
+    String trajectoryName = "null";
+    if (currentTrajectory != null)
+      trajectoryName = currentTrajectory.name;
+    System.out.println("Stopped trajectory: " + trajectoryName);
     this.isActive = false;
     if (this.currentTrajectory != null)
       this.currentTrajectory.hideFXML();
-    this.currentTrajectory = null;
-
-    System.out.println("Stopped trajectory: " + currentTrajectory);
   }
 
   /** Поток можно полностью завершить */
@@ -91,8 +100,7 @@ public class TrafficThread implements Runnable {
     if (availableTrajectories.isEmpty())
       return null;
 
-    this.currentTrajectory = availableTrajectories.get(new Random().nextInt(availableTrajectories.size()));
-    return this.currentTrajectory;
+    return availableTrajectories.get(new Random().nextInt(availableTrajectories.size()));
   }
 
   /** Задать одну из доступных траекторий потоку */
@@ -104,7 +112,8 @@ public class TrafficThread implements Runnable {
 
     if (availableTrajectories.contains(trafficThreadPath)) {
       this.currentTrajectory = trafficThreadPath;
-    }
+    } else
+      System.out.println("Задана недопустимая траектория для дороги!");
   }
 
   public TrafficThreadPath getCurrentTrajectory() {
@@ -114,5 +123,9 @@ public class TrafficThread implements Runnable {
   /** Ждать завершения потока */
   public void join() throws InterruptedException {
     thread.join();
+  }
+
+  public boolean getIsActive() {
+    return isActive;
   }
 }
