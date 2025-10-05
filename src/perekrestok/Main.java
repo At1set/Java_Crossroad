@@ -20,11 +20,16 @@ import perekrestok.fxml.Controller;
 
 public class Main extends Application {
 
-	public enum Direction {
-		Up, Down
-	}
+	public static final int WINDOW_WIDTH = 810;
+	public static final int WINDOW_HEIGHT = 780;
 
-	private int GREEN_DURATION = 8;
+	public static final long GREEN_DURATION_MS = 8000;
+	public static final long YELLOW_TO_RED_DURATION_MS = 2000;
+	public static final long YELLOW_TO_GREEN_DURATION_MS = 2000;
+	public static final long RED_DURATION_MS = 5000;
+
+	public static final int MIN_PATH_TIME_S = 2;
+	public static final int MAX_PATH_TIME_S = 6;
 
 	public ArrayList<TrafficThread> activeCrossroadTraffic = new ArrayList<>();
 
@@ -33,12 +38,14 @@ public class Main extends Application {
 		FXMLLoader loader = new FXMLLoader(getClass().getResource("fxml/index.fxml"));
 		Parent root = loader.load();
 
-		Scene scene = new Scene(root, 810, 780);
+		Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
 		primaryStage.setScene(scene);
 		primaryStage.show();
 
 		Controller controller = loader.getController();
 
+		TrafficLightController.getInstance().init(GREEN_DURATION_MS, YELLOW_TO_RED_DURATION_MS, YELLOW_TO_GREEN_DURATION_MS,
+				RED_DURATION_MS);
 		TrafficLightController.getInstance().start();
 
 		final TrafficThreadPath[] allPaths = new TrafficThreadPath[] {
@@ -131,11 +138,12 @@ public class Main extends Application {
 							: horizontalTraffic;
 
 					// 1. Выбираем случайные траектории каждой полосы
-					Map<TrafficThread, TrafficThreadPath> chosenTrajectories = new HashMap<>();
+					Map<TrafficThread, List<TrafficThreadPath>> chosenTrajectories = new HashMap<>();
 					for (TrafficThread trafficThread : activeCrossroadTraffic) {
-						TrafficThreadPath chosen = trafficThread.chooseRandomTrajectory(); // @ToDO надо ли им сеттить потом
-																																								// выбранные пути?
-						chosenTrajectories.put(trafficThread, chosen);
+						TrafficThreadPath chosen = trafficThread.getRandomAvailableTrajectory();
+						chosenTrajectories.computeIfAbsent(
+								trafficThread, _ -> new ArrayList<>())
+								.add(chosen);
 					}
 
 					// 2. Разрешаем конфликты по приоритету
@@ -201,7 +209,8 @@ public class Main extends Application {
 		}
 	}
 
-	public void tryStartNewPathsAfterThreadTimeout(TrafficThread finishedTrafficThread, ActiveSide activeSide) {
+	public synchronized void tryStartNewPathsAfterThreadTimeout(TrafficThread finishedTrafficThread,
+			ActiveSide activeSide) {
 		TrafficThreadPath finishedPath = finishedTrafficThread.getCurrentTrajectory();
 		if (finishedPath == null)
 			return;
@@ -231,16 +240,16 @@ public class Main extends Application {
 		// resolveConflicts)
 		for (TrafficThread activeTrafficThread : activeCrossroadTraffic) {
 			TrafficThreadPath path = activeTrafficThread.getCurrentTrajectory();
-			if (path != null && activeTrafficThread != finishedTrafficThread) {
+			if (activeTrafficThread != finishedTrafficThread && activeTrafficThread.getIsActive()) {
 				candidates.computeIfAbsent(activeTrafficThread, _ -> new ArrayList<>())
 						.add(path);
 			}
 		}
 		debug_getCandidates(candidates);
-		Map<TrafficThread, TrafficThreadPath> newThrafficCrossroad = resolveConflictsMultiPaths(candidates);
+		Map<TrafficThread, TrafficThreadPath> newThrafficCrossroad = resolveConflicts(candidates);
 		debug_getWinners(newThrafficCrossroad);
 
-		// // 1. Останавливаем все потоки, которых нет в актуальных
+		// 1. Останавливаем все потоки, которых нет в актуальных
 		for (TrafficThread activeTrafficThread : activeCrossroadTraffic) {
 			TrafficThreadPath requiredPath = newThrafficCrossroad.get(activeTrafficThread);
 
@@ -276,90 +285,46 @@ public class Main extends Application {
 
 	public int getRandTime() {
 		Random rnd = new Random();
-		return 2 + rnd.nextInt(GREEN_DURATION / 2 - 2);
-	}
 
-	/** Разрешение конфликтов */
-	private Map<TrafficThread, TrafficThreadPath> resolveConflicts(
-			Map<TrafficThread, TrafficThreadPath> candidates) {
+		int greenSeconds = (int) (Main.GREEN_DURATION_MS / 1000); // конвертируем миллисекунды в секунды
+		int max = Math.min(Main.MAX_PATH_TIME_S, greenSeconds); // ограничим чтобы время активного пути не могло превышать
+																														// длительность зеленого цвета
+		int min = Main.MIN_PATH_TIME_S;
 
-		List<Map.Entry<TrafficThread, TrafficThreadPath>> entries = new ArrayList<>(candidates.entrySet());
-		Collections.shuffle(entries); // случайный порядок
+		if (max <= min)
+			return min; // защита от ошибок
 
-		Map<TrafficThread, TrafficThreadPath> accepted = new HashMap<>();
-
-		for (Map.Entry<TrafficThread, TrafficThreadPath> e : entries) {
-			TrafficThread trafficThread = e.getKey();
-			TrafficThreadPath path = e.getValue();
-			if (path == null)
-				continue;
-
-			boolean conflictFound = false;
-			// Полосы из уже принятых, которые конфлектуют с текущей
-			List<TrafficThread> conflictingAccepted = new ArrayList<>();
-			for (Map.Entry<TrafficThread, TrafficThreadPath> a : accepted.entrySet()) {
-				if (isPathsHasConflict(path, a.getValue())) {
-					conflictFound = true;
-					conflictingAccepted.add(a.getKey());
-				}
-			}
-
-			// Если не нашлось конфликтов, добавляем к текущим принятым путям новый
-			if (!conflictFound) {
-				accepted.put(trafficThread, path);
-				continue;
-			}
-
-			boolean canReplaceAll = true;
-			for (TrafficThread otherLane : conflictingAccepted) {
-				TrafficThreadPath otherPath = accepted.get(otherLane);
-				int cmp = comparePriority(path, otherPath);
-				if (cmp < 0) {
-					canReplaceAll = false;
-					break;
-				}
-			}
-
-			if (canReplaceAll) {
-				for (TrafficThread conflictedThreads : conflictingAccepted) {
-					accepted.remove(conflictedThreads);
-				}
-				accepted.put(trafficThread, path);
-			}
-		}
-
-		return accepted;
+		return min + rnd.nextInt(max - min + 1);
 	}
 
 	/**
-	 * Разрешение конфликтов для дорог с несколькими возможными конфликтующими
-	 * дорогами
+	 * Разрешение конфликтов.
+	 * 
+	 * @param candidates Ключ candidates - конкретная полоса. Значение - возможные
+	 *                   директории (availablePaths).
+	 * 
+	 * @return - Победители по приоритету траектории из всех возможных траекторий.
 	 */
-	private Map<TrafficThread, TrafficThreadPath> resolveConflictsMultiPaths(
+	private Map<TrafficThread, TrafficThreadPath> resolveConflicts(
 			Map<TrafficThread, List<TrafficThreadPath>> candidates) {
 
-		// Для случайности перемешаем пары поток -> пути
-		List<Map.Entry<TrafficThread, List<TrafficThreadPath>>> entries = new ArrayList<>(candidates.entrySet());
-		Collections.shuffle(entries);
-
 		Map<TrafficThread, TrafficThreadPath> accepted = new HashMap<>();
-
-		for (Map.Entry<TrafficThread, List<TrafficThreadPath>> e : entries) {
+		for (Map.Entry<TrafficThread, List<TrafficThreadPath>> e : candidates.entrySet()) {
 			TrafficThread trafficThread = e.getKey();
 			List<TrafficThreadPath> paths = e.getValue();
 			if (paths == null || paths.isEmpty()) {
 				continue;
 			}
 
-			// Перемешиваем список вариантов для данного потока
+			// Перемешиваем список путей внутри одного потока
 			List<TrafficThreadPath> shuffledPaths = new ArrayList<>(paths);
 			Collections.shuffle(shuffledPaths);
-
 			for (TrafficThreadPath path : shuffledPaths) {
 				if (path == null)
 					continue;
 
 				boolean conflictFound = false;
+				// Полосы из уже принятых, которые конфлектуют с текущей
 				List<TrafficThread> conflictingAccepted = new ArrayList<>();
 
 				// Проверяем, конфликтует ли текущая траектория с уже принятыми
@@ -376,7 +341,9 @@ public class Main extends Application {
 					break;
 				}
 
-				// Проверяем приоритеты: можем ли заменить все конфликтующие пути
+				// Проверяем приоритеты: если путь проигрывает хотя бы 1 другому - выкидываем
+				// его, если никому не проигрывает - выкидываем все пути, с которым он
+				// конфликтовал и добавляем победителя.
 				boolean canReplaceAll = true;
 				for (TrafficThread otherLane : conflictingAccepted) {
 					TrafficThreadPath otherPath = accepted.get(otherLane);
@@ -393,7 +360,6 @@ public class Main extends Application {
 						accepted.remove(conflictedThreads);
 					}
 					accepted.put(trafficThread, path);
-					break; // закончили с этим потоком, идём дальше
 				}
 			}
 		}

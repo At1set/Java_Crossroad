@@ -18,11 +18,14 @@ public class TrafficLightController {
   }
 
   private TrafficLightController() {
-    // значения по умолчанию (миллисекунды)
-    durations.put(TrafficLight.Color.GREEN, 8000L);
-    durations.put(TrafficLight.Color.YELLOW_TO_RED, 2000L);
-    durations.put(TrafficLight.Color.RED, 5000L);
-    durations.put(TrafficLight.Color.YELLOW_TO_GREEN, 2000L);
+  }
+
+  /** Инициализация длительностей */
+  public void init(long green, long yellow_to_red, long yellow_to_green, long red) {
+    durations.put(TrafficLight.Color.GREEN, green);
+    durations.put(TrafficLight.Color.YELLOW_TO_RED, yellow_to_red);
+    durations.put(TrafficLight.Color.YELLOW_TO_GREEN, yellow_to_green);
+    durations.put(TrafficLight.Color.RED, red);
   }
 
   /** Установить время для конкретного цвета */
@@ -32,7 +35,7 @@ public class TrafficLightController {
 
   /** Запустить таймер */
   public void start() {
-    if (running)
+    if (running || durations.isEmpty())
       return;
     running = true;
     scheduleNext();

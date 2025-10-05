@@ -24,9 +24,6 @@ public class TrafficThread implements Runnable {
 
   public TrafficThread(TrafficThreadPath[] availableTrajectories) {
     this.availableTrajectories = new ArrayList<>(Arrays.asList(availableTrajectories));
-    // this.availableTrajectories.add(null); // Добавляем пустую траекторию чтобы
-    // возникала ситуация, что в полосе не
-    // осталось машин.
     thread.start(); // поток стартует сразу, но ждет бездействует
   }
 
@@ -77,7 +74,7 @@ public class TrafficThread implements Runnable {
     System.out.println("Started trajectory: " + trajectoryName + " for " + seconds + "s");
   }
 
-  /** Остановка движения извне */
+  /** Остановка движения */
   public void stopMovement() {
     String trajectoryName = "null";
     if (currentTrajectory != null)
@@ -96,7 +93,7 @@ public class TrafficThread implements Runnable {
   }
 
   /** Выбор случайной траектории */
-  public TrafficThreadPath chooseRandomTrajectory() {
+  public TrafficThreadPath getRandomAvailableTrajectory() {
     if (availableTrajectories.isEmpty())
       return null;
 
