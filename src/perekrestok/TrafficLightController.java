@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Timer;
 import java.util.TimerTask;
 
+/** Класс, реализующий жизненный цикл светофора */
 public class TrafficLightController {
   private final TrafficLight trafficLight = TrafficLight.getInstance();
   private final Map<TrafficLight.Color, Long> durations = new EnumMap<>(TrafficLight.Color.class);
@@ -50,6 +51,7 @@ public class TrafficLightController {
     running = false;
   }
 
+  /** Выполнить следующую итерацию переключения светофора */
   private void scheduleNext() {
     if (!running)
       return;

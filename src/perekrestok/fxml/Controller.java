@@ -90,6 +90,7 @@ public class Controller {
 		arrows.put("V_B_R", new SVGPath[] { V_B_R_direct, V_B_R_rotateRight });
 		arrows.put("V_B_L", new SVGPath[] { V_B_L_direct });
 
+		// При инициализации скрываем все стрелочки
 		hideAllArrows();
 
 		// Подписка переключение светофора для синхронизации фоновой картинки светофоров

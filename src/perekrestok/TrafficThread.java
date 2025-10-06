@@ -5,28 +5,32 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.function.Consumer;
 
+/** Класс, реализующий конкретную полосу с потоком машин */
 public class TrafficThread implements Runnable {
   private final Thread thread = new Thread(this);
   private volatile boolean isActive = false;
 
   private int driveTime = 0; // время, пройденное с начала startDrive
-  private int totalDriveTime = 0;
+  private int totalDriveTime = 0; // общее время, когда поток машин активен
   private int maxDriveTime = 0; // время, которое нужно проехать
   private Consumer<TrafficThread> onMovementEnd; // callback, который вызовется при окончании движения по таймеру
 
-  private final ArrayList<TrafficThreadPath> availableTrajectories;
+  private final ArrayList<TrafficThreadPath> availableTrajectories; // доступные траектории у конкретной полосы
 
   public ArrayList<TrafficThreadPath> getAvailableTrajectories() {
     return availableTrajectories;
   }
 
-  private TrafficThreadPath currentTrajectory;
+  private TrafficThreadPath currentTrajectory; // текущая действующая траектория у дороги
 
   public TrafficThread(TrafficThreadPath[] availableTrajectories) {
     this.availableTrajectories = new ArrayList<>(Arrays.asList(availableTrajectories));
-    thread.start(); // поток стартует сразу, но ждет бездействует
+    thread.start(); // поток стартует сразу, но спит
   }
 
+  /**
+   * Основной жизненный цикл потока.
+   */
   @Override
   public void run() {
     while (!Thread.currentThread().isInterrupted()) {
@@ -36,8 +40,8 @@ public class TrafficThread implements Runnable {
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       }
-      totalDriveTime++;
       if (isActive) {
+        totalDriveTime++;
         driveTime++;
         System.out.println("Driving: " + driveTime + "/" + maxDriveTime
             + ", total: " + totalDriveTime);

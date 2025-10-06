@@ -236,7 +236,7 @@ public class Main extends Application {
 		if (candidates.isEmpty())
 			return;
 
-		// 2. Добавляем все текущие активные потоки (чтобы не потерялись при
+		// 1. Добавляем все текущие активные потоки (чтобы не потерялись при
 		// resolveConflicts)
 		for (TrafficThread activeTrafficThread : activeCrossroadTraffic) {
 			TrafficThreadPath path = activeTrafficThread.getCurrentTrajectory();
@@ -249,7 +249,7 @@ public class Main extends Application {
 		Map<TrafficThread, TrafficThreadPath> newThrafficCrossroad = resolveConflicts(candidates);
 		debug_getWinners(newThrafficCrossroad);
 
-		// 1. Останавливаем все потоки, которых нет в актуальных
+		// 2. Останавливаем все потоки, которых нет в актуальных
 		for (TrafficThread activeTrafficThread : activeCrossroadTraffic) {
 			TrafficThreadPath requiredPath = newThrafficCrossroad.get(activeTrafficThread);
 
@@ -259,7 +259,7 @@ public class Main extends Application {
 			}
 		}
 
-		// 2. Запустить новые потоки из актуальных, если они ещё не едут
+		// 3. Запускаем новые потоки из актуальных, если они ещё не едут
 		for (Map.Entry<TrafficThread, TrafficThreadPath> e : newThrafficCrossroad.entrySet()) {
 			TrafficThread trafficThread = e.getKey();
 			TrafficThreadPath path = e.getValue();
@@ -270,17 +270,6 @@ public class Main extends Application {
 			trafficThread.startMovement(t,
 					finishedLane -> tryStartNewPathsAfterThreadTimeout(finishedLane, activeSide));
 		}
-	}
-
-	public List<TrafficThreadPath> getCrossroadPaths() {
-		List<TrafficThreadPath> list = new ArrayList<>();
-		for (TrafficThread t : activeCrossroadTraffic) {
-			TrafficThreadPath path = t.getCurrentTrajectory();
-			if (path != null) {
-				list.add(path);
-			}
-		}
-		return list;
 	}
 
 	public int getRandTime() {
@@ -335,7 +324,7 @@ public class Main extends Application {
 					}
 				}
 
-				// Если конфликтов нет — принимаем этот путь и переходим к следующему потоку
+				// Если конфликтов нет — приниgitмаем этот путь и переходим к следующему потоку
 				if (!conflictFound) {
 					accepted.put(trafficThread, path);
 					break;

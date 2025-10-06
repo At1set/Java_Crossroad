@@ -2,6 +2,7 @@ package perekrestok;
 
 import javafx.scene.shape.SVGPath;
 
+/** Траектория движения */
 public class TrafficThreadPath {
   public enum PathType {
     STREIGHT, ROTATE, MERGE

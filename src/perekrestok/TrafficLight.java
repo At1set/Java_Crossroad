@@ -4,6 +4,7 @@ import perekrestok.utils.EventEmitter;
 import perekrestok.utils.EventEmitter.EventHandler;
 import perekrestok.utils.EventEmitter.Subscription;
 
+/** Реализация светофора на перекрестке */
 public class TrafficLight {
   private static final TrafficLight INSTANCE = new TrafficLight(Color.YELLOW_TO_GREEN, ActiveSide.WestToEast);
 
@@ -43,7 +44,7 @@ public class TrafficLight {
   public class Events {
     private final EventEmitter emitter = new EventEmitter();
 
-    protected void emit(TrafficLightEvent event, Object data) {
+    private void emit(TrafficLightEvent event, Object data) {
       emitter.emit(event.name(), data);
     }
 
@@ -51,7 +52,7 @@ public class TrafficLight {
       return emitter.on(event.name(), handler);
     }
 
-    public void off(TrafficLightEvent event, EventHandler<?> handler) {
+    public void off(TrafficLightEvent event, EventHandler<Color> handler) {
       emitter.off(event.name(), handler);
     }
   }
@@ -88,14 +89,11 @@ public class TrafficLight {
 
   /**
    * Переключает цвет светофора на следующий
-   * 
-   * @return текущий цвет на светофоре
    */
   public void next() {
     switch (this.color) {
       case GREEN -> this.color = Color.YELLOW_TO_RED;
       case YELLOW_TO_RED -> {
-        this.color = Color.GREEN;
         // Меняем сторону, для какой стороны перекрестка работает светофор
         switch (activeSide) {
           case WestToEast:
@@ -105,6 +103,8 @@ public class TrafficLight {
             this.activeSide = ActiveSide.WestToEast;
             break;
         }
+        // Для другого светофора переключаем на зеленый
+        this.color = Color.GREEN;
         // Вызываем событие смены активной для светофора стороны перекрестка
         this.events.emit(TrafficLightEvent.SIDE_CHANGED, activeSide);
       }
